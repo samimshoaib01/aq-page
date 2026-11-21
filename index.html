@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AQ Control Panel</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .box {
+            background: #181825;
+            padding: 2.5rem;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            max-width: 500px;
+        }
+        h1 { color: #89b4fa; margin-top: 0; }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            margin: 1rem 0;
+            border-radius: 8px;
+            border: 1px solid #45475a;
+            background: #11111b;
+            color: #cdd6f4;
+            font-family: monospace;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            background: #a6e3a1;
+            color: #1e1e2e;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        button:hover { background: #94d38f; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>📡 AQ Remote Sender</h1>
+        <p>Paste the text or code you want to send to the target PC.</p>
+        <textarea id="payload" placeholder="Enter text here..."></textarea>
+        <button onclick="sendPayload()">Send Over Network</button>
+        <p id="status" style="color: #a6e3a1; margin-bottom: 0; font-size: 0.9rem;"></p>
+    </div>
+
+    <script>
+        function sendPayload() {
+            const text = document.getElementById('payload').value;
+            const status = document.getElementById('status');
+            if (!text) {
+                status.innerText = '⚠️ Please enter some text first.';
+                status.style.color = '#f38ba8';
+                return;
+            }
+            // Placeholder for your actual backend logic
+            status.innerText = `✅ Captured ${text.length} chars. Ready to send to backend.`;
+            status.style.color = '#a6e3a1';
+        }
+    </script>
+</body>
+</html>
