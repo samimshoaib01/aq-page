@@ -56,6 +56,8 @@ SERVER_URI = os.environ.get("AQ_SERVER_URI", "wss://aq.shoaib.com.np")
 
 # ---------- macOS Window Helpers ----------
 def get_ns_window(widget):
+    if QApplication.platformName() != "cocoa":
+        return None
     try:
         ns_view = objc.objc_object(c_void_p=int(widget.winId()))
         ns_window = ns_view.window()
