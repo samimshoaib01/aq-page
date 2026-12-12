@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+overlay/overlay_config.json
+.env
