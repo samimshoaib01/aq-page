@@ -2,22 +2,17 @@
 
 AQ Overlay sends text from a browser to a floating window on a Mac or Windows PC. The Render web service serves both the sender page and the WebSocket relay. The receiver runs on your friend's computer. The AQ service has its own shared access key and current message.
 
-## Deploy to Render
+## Use AQ
 
-1. Use the [AQ overlay branch](https://github.com/samimshoaib01/aq-page/tree/aq-overlay) of the AQ repository.
-2. In [Render](https://dashboard.render.com/), create a Blueprint from that repository. The included `render.yaml` declares a Free web service, registers `aq.shoaib.com.np`, and generates `AQ_ACCESS_KEY`. Retrieve the key from the new service's Environment tab and share it privately with the people using AQ.
-3. In the Cloudflare `shoaib.com.np` zone, go to **DNS → Records → Add record** and enter the values below.
-4. In Render, return to the new service's **Settings → Custom Domains** and verify the domain. Once Render issues the TLS certificate, open [the AQ sender](https://aq.shoaib.com.np), enter the key, launch the receiver, and send a test message. The sender shows how many receivers are connected.
+1. Find the generated `AQ_ACCESS_KEY` on the [AQ service Environment page](https://dashboard.render.com/web/srv-dcecigt9el5s73a98lo0/env). Share it privately with the people using AQ.
+2. Have your friend start the desktop receiver using the commands below and enter the key.
+3. Open [the AQ sender](https://aq.shoaib.com.np), enter the same key, and wait for the sender to show that an overlay is connected. Type a message and click **Send**. **Clear overlay** removes the current message.
 
-| Cloudflare field | Value |
-| --- | --- |
-| Type | CNAME |
-| Name | `aq` |
-| Target | The new service's exact `.onrender.com` hostname shown by Render |
-| Proxy status | DNS only |
-| TTL | Auto |
+## Hosting
 
-[Render custom domain setup](https://render.com/docs/custom-domains) · [Render's Cloudflare instructions](https://render.com/docs/configure-cloudflare-dns)
+Render deploys the free `aq-overlay` web service from the [AQ overlay branch](https://github.com/samimshoaib01/aq-page/tree/aq-overlay). The Blueprint generates the AQ access key. The browser sender and relay share one service.
+
+Cloudflare terminates TLS for `aq.shoaib.com.np`. Its proxied CNAME points to `aq-overlay.onrender.com` with Auto TTL. The `aq-overlay-proxy` Worker runs on `aq.shoaib.com.np/*` and forwards HTTPS requests and WebSocket upgrades to the Render hostname. The Worker source is in `cloudflare/worker.js`. The route lets AQ use the existing Cloudflare zone within Render's custom domain allowance.
 
 Free services may take time to wake up after inactivity. The relay keeps the current message in memory until cleared or the service restarts.
 
