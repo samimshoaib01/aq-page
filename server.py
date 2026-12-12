@@ -81,6 +81,7 @@ async def _authenticate(websocket, access_key):
     if data.get("action") == "authenticate" and isinstance(key, str):
         if hmac.compare_digest(key.encode("utf-8", errors="surrogatepass"), access_key):
             return True
+    await websocket.send(json.dumps({"action": "authRejected"}))
     await websocket.close(code=1008, reason="Invalid access key")
     return False
 

@@ -346,6 +346,9 @@ class OverlayController(QObject):
                     print(f"[WS] Connected to {uri}")
                     async for msg in ws:
                         data = json.loads(msg)
+                        if data.get("action") == "authRejected":
+                            print("[WS] Access rejected. Restart the overlay with the AQ access key.")
+                            return
                         if data.get("action") == "clear":
                             self.sig_text.emit("")
                         elif data.get("action") == "update":

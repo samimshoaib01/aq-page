@@ -233,6 +233,11 @@
     ws.onmessage = function (e) {
       let msg;
       try { msg = JSON.parse(e.data); } catch (_) { return; }
+      if (msg.action === "authRejected") {
+        accessKey = "";
+        ws.close();
+        return;
+      }
       if (msg.action !== "state") return;
       if (!authenticated) {
         authenticated = true;
@@ -255,7 +260,7 @@
     ws.onclose = function (event) {
       authenticated = false;
       clearInterval(keepAlive);
-      if (event.code === 1008) {
+      if (!accessKey || event.code === 1008) {
         accessKey = "";
         state = null;
         ageBase = null;
