@@ -4,7 +4,7 @@ AQ Overlay shows text from a browser in a floating window on a Mac or Windows PC
 
 ## Run on a Mac
 
-Open the DMG for your Mac, drag **AQ Overlay** into **Applications**, and open it. The green menu-bar icon lets you show, hide, reposition, or quit the overlay. The `⌘⇧Space` keyboard shortcut works after macOS grants the app Accessibility permission.
+Unzip the download for your Mac, drag **AQ Overlay** into **Applications**, and open it. The green menu-bar icon lets you show, hide, reposition, or quit the overlay. The `⌘⇧Space` keyboard shortcut works after macOS grants the app Accessibility permission. The app is ad hoc signed. macOS may ask you to approve it on first launch because it has no Apple notarization.
 
 Open [AQ Overlay Sender](https://aq.shoaib.com.np) in a browser and wait for **1 overlay connected**. Type a message and click **Send**. **Clear overlay** removes the current message.
 
