@@ -8,5 +8,3 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.3
-      - key: AQ_ACCESS_KEY
-        generateValue: true

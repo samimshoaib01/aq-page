@@ -2,3 +2,4 @@ PyQt5
 pyobjc-framework-Cocoa
 pynput
 websockets==13.1
+certifi

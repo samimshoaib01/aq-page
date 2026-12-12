@@ -65,21 +65,21 @@
     border-radius: 10px; padding: 16px; margin-bottom: 16px;
   }
   label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
-  input[type="password"], textarea {
+  textarea {
     width: 100%;
     padding: 10px 12px; border-radius: 8px;
     border: 1px solid var(--border); background: var(--bg); color: var(--text);
     font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   textarea { min-height: 110px; resize: vertical; }
-  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
   .row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   button {
     padding: 9px 18px; border-radius: 8px; border: 1px solid transparent;
     font-size: 14px; font-weight: 600; cursor: pointer;
   }
-  #connectBtn, #sendBtn { background: var(--accent); color: #fff; }
+  #sendBtn { background: var(--accent); color: #fff; }
   #clearBtn { background: transparent; color: var(--text); border-color: var(--border); }
   button:disabled { opacity: .45; cursor: not-allowed; }
   .hint { font-size: 12px; color: var(--muted); }
@@ -106,14 +106,8 @@
 <div class="wrap">
   <h1>AQ Overlay Sender</h1>
 
-  <form class="card" id="accessForm">
-    <label for="accessKey">AQ access key</label>
-    <input type="password" id="accessKey" required>
-    <div class="row"><button id="connectBtn" type="submit">Connect</button></div>
-  </form>
-
   <div class="pills">
-    <span class="pill" id="linkPill"><span class="dot"></span><span id="linkText" role="status">Enter your access key</span></span>
+    <span class="pill" id="linkPill"><span class="dot"></span><span id="linkText" role="status">Connecting…</span></span>
     <span class="pill" id="overlayPill"><span class="dot"></span><span id="overlayText">Overlay: unknown</span></span>
   </div>
 
@@ -151,11 +145,6 @@
   const liveAge    = document.getElementById("liveAge");
   const liveNote   = document.getElementById("liveNote");
 
-  const accessForm = document.getElementById("accessForm");
-  const accessField = document.getElementById("accessKey");
-  const connectBtn = document.getElementById("connectBtn");
-  let accessKey = "";
-  let authenticated = false;
   let ws = null;
   let backoff = 500;
   let keepAlive = null;
@@ -173,7 +162,7 @@
   }
 
   function render() {
-    const open = authenticated && ws && ws.readyState === WebSocket.OPEN;
+    const open = ws && ws.readyState === WebSocket.OPEN;
     sendBtn.disabled = clearBtn.disabled = !open;
 
     if (!state) {
@@ -227,26 +216,16 @@
     ws = new WebSocket(proto + "//" + location.host + "/?role=sender");
 
     ws.onopen = function () {
-      ws.send(JSON.stringify({ action: "authenticate", key: accessKey }));
+      backoff = 500;
+      setPill(linkPill, "Connected", "ok", linkText);
+      keepAlive = setInterval(function () { send("ping"); }, 25000);
+      render();
     };
 
     ws.onmessage = function (e) {
       let msg;
       try { msg = JSON.parse(e.data); } catch (_) { return; }
-      if (msg.action === "authRejected") {
-        accessKey = "";
-        ws.close();
-        return;
-      }
       if (msg.action !== "state") return;
-      if (!authenticated) {
-        authenticated = true;
-        backoff = 500;
-        accessForm.hidden = true;
-        accessField.value = "";
-        setPill(linkPill, "Connected", "ok", linkText);
-        keepAlive = setInterval(function () { send("ping"); }, 25000);
-      }
       state = msg;
       if (msg.changedAgo === null || msg.changedAgo === undefined) {
         ageBase = null;
@@ -257,23 +236,8 @@
       renderAge();
     };
 
-    ws.onclose = function (event) {
-      authenticated = false;
+    ws.onclose = function () {
       clearInterval(keepAlive);
-      if (!accessKey || event.code === 1008) {
-        accessKey = "";
-        state = null;
-        ageBase = null;
-        liveText.textContent = "(nothing sent yet)";
-        liveText.classList.add("blank");
-        accessForm.hidden = false;
-        connectBtn.disabled = false;
-        setPill(linkPill, "Access key rejected", "bad", linkText);
-        accessField.focus();
-        render();
-        renderAge();
-        return;
-      }
       setPill(linkPill, "Reconnecting…", "warn", linkText);
       render();
       setTimeout(connect, backoff);
@@ -284,7 +248,7 @@
   }
 
   function send(action, extra) {
-    if (!authenticated || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
     ws.send(JSON.stringify(Object.assign({ action: action }, extra || {})));
   }
 
@@ -305,16 +269,9 @@
     }
   });
 
-  accessForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-    accessKey = accessField.value.trim();
-    if (!accessKey) return;
-    connectBtn.disabled = true;
-    connect();
-  });
-
   setInterval(renderAge, 1000);
   render();
+  connect();
 })();
 </script>
 </body>

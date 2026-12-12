@@ -1,6 +1,5 @@
 import sys
 import os
-from getpass import getpass
 import ctypes
 import asyncio
 import json
@@ -338,26 +337,17 @@ class OverlayController(QObject):
     def toggle_edit(self):    self.sig_edit.emit()
 
     # ---- websocket ----
-    async def websocket_listener(self, uri, access_key):
+    async def websocket_listener(self, uri):
         while True:
             try:
                 async with websockets.connect(uri) as ws:
-                    await ws.send(json.dumps({"action": "authenticate", "key": access_key}))
                     print(f"[WS] Connected to {uri}")
                     async for msg in ws:
                         data = json.loads(msg)
-                        if data.get("action") == "authRejected":
-                            print("[WS] Access rejected. Restart the overlay with the AQ access key.")
-                            return
                         if data.get("action") == "clear":
                             self.sig_text.emit("")
                         elif data.get("action") == "update":
                             self.sig_text.emit(data["text"])
-            except websockets.exceptions.ConnectionClosedError as error:
-                if error.code == 1008:
-                    print("[WS] Access rejected. Restart the overlay with the AQ access key.")
-                    return
-                await asyncio.sleep(3)
             except (websockets.exceptions.ConnectionClosed, OSError) as e:
                 print(f"[WS] lost: {e}. Reconnect in 3s.")
                 await asyncio.sleep(3)
@@ -365,13 +355,13 @@ class OverlayController(QObject):
                 print(f"[WS] err: {e}. Retry in 5s.")
                 await asyncio.sleep(5)
 
-    def start_websocket(self, uri, access_key):
+    def start_websocket(self, uri):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        loop.run_until_complete(self.websocket_listener(uri, access_key))
+        loop.run_until_complete(self.websocket_listener(uri))
 
     # ---- run ----
-    def run(self, server_uri, access_key):
+    def run(self, server_uri):
         # visibility / scroll
         self.hook.bind("ctrl+shift+space", self.toggle_overlay)
         self.hook.bind("ctrl+shift+up",    self.scroll_up)
@@ -395,7 +385,7 @@ class OverlayController(QObject):
 
         threading.Thread(
             target=self.start_websocket,
-            args=(server_uri, access_key),
+            args=(server_uri,),
             daemon=True,
         ).start()
 
@@ -412,11 +402,8 @@ class OverlayController(QObject):
 
 
 if __name__ == "__main__":
-    access_key = (os.environ.get("AQ_ACCESS_KEY") or getpass("AQ access key: ")).strip()
-    if not access_key:
-        raise SystemExit("An AQ access key is required.")
     SERVER_URI = os.environ.get("AQ_SERVER_URI", "wss://aq.shoaib.com.np")
     app = QApplication(sys.argv)
     ctrl = OverlayController()
-    ctrl.run(SERVER_URI, access_key)
+    ctrl.run(SERVER_URI)
     sys.exit(app.exec_())

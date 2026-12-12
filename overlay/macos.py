@@ -1,6 +1,5 @@
 import sys
 import os
-from getpass import getpass
 import ssl
 import time
 import asyncio
@@ -22,9 +21,11 @@ from Cocoa import (
 )
 from pynput import keyboard
 
+import certifi
 import websockets
 
-CONFIG_PATH = Path(__file__).parent / "overlay_config.json"
+CONFIG_PATH = Path.home() / "Library" / "Application Support" / "AQ Overlay" / "overlay_config.json"
+LEGACY_CONFIG_PATH = Path(__file__).parent / "overlay_config.json"
 
 # ------------------------------------------------------------------
 # Mac-native hotkeys (⌘ = Command, ⌥ = Option, ⇧ = Shift)
@@ -291,13 +292,15 @@ class OverlayWindow(QWidget):
         try:
             data = {"x": self.x(), "y": self.y(),
                     "w": self.width(), "h": self.height()}
+            CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
             CONFIG_PATH.write_text(json.dumps(data, indent=2))
         except Exception as e:
             print("[CFG] save failed:", e)
 
     def _load_config(self):
         try:
-            data = json.loads(CONFIG_PATH.read_text())
+            path = CONFIG_PATH if CONFIG_PATH.exists() else LEGACY_CONFIG_PATH
+            data = json.loads(path.read_text())
             self.setGeometry(data["x"], data["y"], data["w"], data["h"])
             print(f"[CFG] loaded: {data}")
             return True
@@ -417,30 +420,21 @@ class OverlayController(QObject):
             self.window.raise_()
             print("[SHOWN]")
 
-    async def websocket_listener(self, uri, access_key):
+    async def websocket_listener(self, uri):
         ssl_ctx = None
         if uri.startswith("wss://"):
-            ssl_ctx = ssl.create_default_context()
+            ssl_ctx = ssl.create_default_context(cafile=certifi.where())
 
         while True:
             try:
                 async with websockets.connect(uri, ssl=ssl_ctx) as ws:
-                    await ws.send(json.dumps({"action": "authenticate", "key": access_key}))
                     print(f"[WS] Connected to {uri}")
                     async for msg in ws:
                         data = json.loads(msg)
-                        if data.get("action") == "authRejected":
-                            print("[WS] Access rejected. Restart the overlay with the AQ access key.")
-                            return
                         if data.get("action") == "clear":
                             self.sig_text.emit("")
                         elif data.get("action") == "update":
                             self.sig_text.emit(data["text"])
-            except websockets.exceptions.ConnectionClosedError as error:
-                if error.code == 1008:
-                    print("[WS] Access rejected. Restart the overlay with the AQ access key.")
-                    return
-                await asyncio.sleep(3)
             except (websockets.exceptions.ConnectionClosed, OSError) as e:
                 print(f"[WS] lost: {e!r}. Reconnect in 3s.")
                 await asyncio.sleep(3)
@@ -451,16 +445,16 @@ class OverlayController(QObject):
                 print(f"[WS] err: {type(e).__name__}: {e!r}. Retry in 5s.")
                 await asyncio.sleep(5)
 
-    def start_websocket(self, uri, access_key):
+    def start_websocket(self, uri):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        loop.run_until_complete(self.websocket_listener(uri, access_key))
+        loop.run_until_complete(self.websocket_listener(uri))
 
-    def run(self, app, server_uri, access_key):
+    def run(self, app, server_uri):
         self._setup_tray(app)
         self.hotkeys.start()
 
-        threading.Thread(target=self.start_websocket, args=(server_uri, access_key), daemon=True).start()
+        threading.Thread(target=self.start_websocket, args=(server_uri,), daemon=True).start()
 
         self.window.show()
         self.window.raise_()
@@ -476,11 +470,9 @@ class OverlayController(QObject):
 
 
 if __name__ == "__main__":
-    access_key = (os.environ.get("AQ_ACCESS_KEY") or getpass("AQ access key: ")).strip()
-    if not access_key:
-        raise SystemExit("An AQ access key is required.")
     app = QApplication(sys.argv)
+    app.setApplicationName("AQ Overlay")
     app.setQuitOnLastWindowClosed(False)   # keep running when overlay hidden
     ctrl = OverlayController()
-    ctrl.run(app, SERVER_URI, access_key)
+    ctrl.run(app, SERVER_URI)
     sys.exit(app.exec_())

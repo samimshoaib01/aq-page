@@ -1,10 +1,8 @@
 # server.py
 import asyncio
 import json
-import hmac
 import os
 import time
-from functools import partial
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import websockets
@@ -70,30 +68,8 @@ def _decode_message(message):
     return data if isinstance(data, dict) else {}
 
 
-async def _authenticate(websocket, access_key):
-    try:
-        message = await asyncio.wait_for(websocket.recv(), timeout=8)
-    except asyncio.TimeoutError:
-        await websocket.close(code=1008, reason="Access key required")
-        return False
-    data = _decode_message(message)
-    key = data.get("key")
-    if data.get("action") == "authenticate" and isinstance(key, str):
-        if hmac.compare_digest(key.encode("utf-8", errors="surrogatepass"), access_key):
-            return True
-    await websocket.send(json.dumps({"action": "authRejected"}))
-    await websocket.close(code=1008, reason="Invalid access key")
-    return False
-
-
-async def handle_client(websocket, *, access_key):
+async def handle_client(websocket):
     global current_text, last_change_at
-
-    try:
-        if not await _authenticate(websocket, access_key):
-            return
-    except websockets.exceptions.ConnectionClosed:
-        return
 
     query = urlsplit(_client_path(websocket)).query
     is_sender = parse_qs(query).get("role") == ["sender"]
@@ -179,13 +155,9 @@ async def process_request(*args):
 
 
 async def start_server():
-    access_key = os.environ.get("AQ_ACCESS_KEY", "").strip()
-    if not access_key:
-        raise SystemExit("Set AQ_ACCESS_KEY before starting the AQ server.")
     port = int(os.environ.get("PORT", 8765))
     async with websockets.serve(
-        partial(handle_client, access_key=access_key.encode("utf-8")),
-        "0.0.0.0", port, process_request=process_request
+        handle_client, "0.0.0.0", port, process_request=process_request
     ):
         print(f"🔌 Server running on port {port} (HTTP + WebSocket)")
         await asyncio.Future()
